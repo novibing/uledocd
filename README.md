@@ -20,35 +20,45 @@ Unfortunately Comet's configuration software for LED OCD is Windows-only and Int
 
 I also made improvements to the tool, adding settings, making the window resizable, adding optional automatic backups and more. So even Windows users may want to give this a shot. And if your Windows box has an Arm64 processor, Comet's configuration software is Intel-only.
 
-I also included a CLI tool to send commands to the board and receive replies. I used it in development. I provide it in case you want to play around with it, but most users will want to use the GUI.
+## Install Python 3.10 Or Later If Needed
 
-## How To Install
+If you do not have Python installed or if you have a version older than 3.10, install the latest official release version from python.org via their installer:
 
-To install **Unofficial LED OCD** enter the following command at the command-line/Terminal/Powershell:
+    https://www.python.org/downloads/
 
-    pip install --upgrade uledocd
+Note that on **macOS** Python is no longer installed by default, and if you have the version installed by Developer Tools it is a very old version (3.9) which will not work for uledocd, plus it is so old you really shouldn't use it. Install the current release version from the link above before proceeding. Alternatively you can install the latest python3 via homebrew if you know how to do that, but I won't go into details of that here.
 
-If this complains that the environment is externally managed, then you need to create and use a virtual environment:
+On **Windows** you can alternatively install Python3 via the windows app store. Either will work fine.
 
-    python -m venv venv
+## How To Install Unofficial LED OCD
+
+Once you have Python installed you can install **Unofficial LED OCD** by entering the following command at the command-line/Terminal/Powershell:
+
+    pip3 install uledocd
+
+If this gives an error saying that it is "externally managed", then you need to create and use a virtual environment:
+
+    python3 -m venv venv
     source venv/bin/activate
-    pip install --upgrade uledocd
+    pip3 install uledocd
 
-If there is an update and you wish to install it you don't need to make the venv again. Just skip the "python -m venv venv" step.
+You don't need to make the venv again if it already exists. Just skip the "python3 -m venv venv" step. You also don't need to activate it if it is already activated.
 
 ## How To Use
 
-To launch **Unofficial LED OCD** activate the virtual environment if needed ("source venv/bin/activate") and then enter the following command at the command-line/Terminal/Powershell:
+To launch **Unofficial LED OCD** enter the following command at the command-line/Terminal/Powershell:
 
     uledocd
-
-Once you have activated the venv (if you needed to use that), you can just run uledocd. You only need to activate if not already activated.
 
 I made **Unofficial LED OCD** very similar, for the most part, to Comet's configuration software, so see their usage instructions for how to use it:
 
 [LED OCD Usage Instructions](https://ledocd.com/usage_led.html)
 
-You may want to look in the settings (the gear icon at the bottom right of the window) and adjust settings as desired. And keep an eye on the log window (also at the bottom right) as it will tell you things like warnings, errors and when and where a backup has been made. You can Import backups just like you do for Exported settings. In my tool if the log message is in black it was successful, warnings have a yellow color and errors are in red. Another difference is the Manual and Passthrough modes have pop-up windows with some explanation of their purpose and use. There are also tooltips for most controls.
+You may want to look in the settings (the gear icon at the bottom right of the window) and adjust settings as desired.
+
+Keep an eye on the log window (at the bottom right) as it will tell you things like warnings, errors and when and where a backup has been made. If the log message is in black it was successful, warnings have a yellow color and errors are in red.
+
+There are tooltips for most controls and the Manual and Passthrough modes are in pop-up windows with a brief explanation of their purpose and use.
 
 ## FTDI USB Serial Driver
 
