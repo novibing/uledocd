@@ -4,6 +4,8 @@ Copyright (C) 2026 Stephen Jonke
 
 This tool is open source and released under the GPL 3.0 license. Any modifications you may make to it must also be GPL 3.0 (or later) and open-source, if you decide to distribute your variant. See the included LICENSE file for details.
 
+[![Screenshot of ULEDOCD](uledocd.png)](https://github.com/novibing/uledocd)
+
 ## What Is LED OCD?
 
 **Comet Pinball**'s LED OCD is an awesome board for older pinball machines that makes LED bulbs behave like the incandencent bulbs that were originally in the games. LED bulps are much lower power, produce little heat and last much longer, but they have the trait that when they are turned on they immediately turn on full and when turned off they immediately turn off. Incandescent bulbs don't do this - they inherently ramp up and down and that gives a much more pleasing to the eye look.
@@ -32,7 +34,7 @@ On **Windows** you can alternatively install Python3 via the windows app store. 
 
 ## How To Install Unofficial LED OCD
 
-Once you have Python installed you can install **Unofficial LED OCD** by entering the following command at the command-line/Terminal/Powershell:
+Once you have Python installed you can install **Unofficial LED OCD** from PyPy by entering the following command at the command-line/Terminal/Powershell:
 
     pip3 install uledocd
 
@@ -60,6 +62,26 @@ Keep an eye on the log window (at the bottom right) as it will tell you things l
 
 There are tooltips for most controls and the Manual and Passthrough modes are in pop-up windows with a brief explanation of their purpose and use.
 
+## Command-Line Interface
+
+In addition there is a uledocd-cli you can use to send commands to the LED OCD board and receive replies from it. You could use this to configure the board if you wanted to, but it's not great. I used it during development of uledocd and provide it in case anyone is interested in playing with it. To see the options and syntax enter this command:
+
+    uledocd-cli --help
+
+It is functional, but not elegant.
+
+## Installing From Source
+
+If you prefer not to install uledocd from PyPy, you can clone the git repository and then install it from the source as follows. This method requires some knowledge of git (and having git), which I won't go into detail about here, but if you have git this should work:
+
+    git clone https://github.com/novibing/uledocd.git
+    cd uledocd
+    pip3 install .
+
+After it is installed this way you use uledocd the same as above:
+
+    uledocd
+
 ## FTDI USB Serial Driver
 
 Again, most even semi-recent versions of macOS, Linux and Windows have the **FTDI USB serial driver** built-in, so connect your computer to the board and then try running **Unofficial LED OCD**. Select the serial port (if needed), click the Connect button, and see if it works. If after connecting it reports the LED OCD firmware version, you are good to go. If it reports an error, first try the other possible ports (if any). If none of them work you can get the driver for your OS and processor on the FTDI website:
@@ -67,18 +89,6 @@ Again, most even semi-recent versions of macOS, Linux and Windows have the **FTD
 [FTDI USB Serial Driver Download](https://ftdichip.com/drivers/vcp-drivers/)
 
 Install the driver as instructed - a reboot may be needed after installation - then try **Unofficial LED OCD** again.
-
-## Command-Line Interface
-
-The uledocd tool has some command-line options. They aren't needed, but to see the options and syntax enter this command:
-
-    uledocd --help
-
-In addition there is a uledocd-cli you can use to send commands to the LED OCD board and receive replies from it. You could use this to configure the board if you wanted to, but it's not great. I used it during development of uledocd and provide it in case anyone is interested in playing with it. To see the options and syntax enter this command:
-
-    uledocd-cli --help
-
-It is functional, but not elegant.
 
 ## What About GI OCD?
 
@@ -92,4 +102,8 @@ I made it a point to **not** vibe code any of **Unofficial LED OCD**. Could I ha
 
 ## Contact
 
-Hopefully you find this tool useful, and if not, or if there's anything you think needs to be improved, or if you find any bugs or just need help getting it running, please do contact me. You can reach me on [Bluesky](https://bsky.app/profile/novibing.bsky.social) [Reddit](https://www.reddit.com/u/novibing/s/CABUM3c5zp) or via [Email](mailto:sjonke@gmail.com). Please note that most of my email is junk, so there's a decent chance I'll never see your message, buried alive among the junk mail quicksand - so contacting me on Bluesky or Reddit is preferred. I don't have an X account and I hope you don't either, but if you do I'm not going to fight you over it.
+Hopefully you find this tool useful, and if not or if there's anything you think needs to be improved/fixed, please do contact me. You can reach me on [Bluesky](https://bsky.app/profile/novibing.bsky.social), [Reddit](https://www.reddit.com/u/novibing/s/CABUM3c5zp) or via [Email](mailto:sjonke@gmail.com).
+
+I've also created a (very basic) [Discord server](https://discord.gg/xfTeUUnXmK) where you can ask for help, post bug reports, ask me about the Orioles, etc. This may be the best way to get help as Discord is more interactive.
+
+I don't have an X account and I hope you don't either, but if you do I'm not going to fight you over it.

@@ -132,27 +132,28 @@ class ULEDOCD:
         return False
 
 
-    def Disconnect(self):
-        if self.tty_serial.is_open:
-            self.tty_serial.close()
-
-
     def SetPort(self, tty_port):
         self.tty_port = tty_port
+
+
+    def Disconnect(self):
+        if self.tty_serial:
+            if self.tty_serial.is_open:
+                self.tty_serial.close()
 
 
     def Connect(self):
         if self.tty_port:
             if self.tty_serial:
                 if self.tty_serial.is_open:
-                    self.Disconnect()
-                    self.OpenPort(tty_port=self.tty_port)
-                else:
-                    self.OpenPort(tty_port=self.tty_port)
+                    self.tty_serial.close()
+                self.tty_serial.port = self.tty_port
+                self.tty_serial.open()
             else:
                 self.tty_serial = serial.Serial(self.tty_port, parity=serial.PARITY_EVEN, stopbits=serial.STOPBITS_TWO, timeout=2, write_timeout=2)
-
             print(f"Using \"{self.tty_serial.name}\" for LED OCD interface")
+        else:
+            print("ERROR: Can't connect - no serial port set")
 
 
     def ParseMessage(self, message, start, length):
@@ -209,18 +210,27 @@ class ULEDOCD:
                 return False
 
 
-    def OpenPort(self, tty_port):
-        if self.tty_serial.is_open:
-            self.tty_serial.close()
-        self.tty_serial.port = tty_port
-        self.tty_serial.open()
+    def SendCmd(self, cmd):
+        if self.tty_serial and self.tty_serial.is_open:
+            try:
+                numbytes_sent = self.tty_serial.write(cmd)
+            except Exception as e:
+                print(f"ERROR: Exception while sending command {cmd}: {e}")
+                return 0
+            
+            self.tty_serial.flush()
+            return numbytes_sent
+        else:
+            print("ERROR: Serial port is not open. Can't send command.")
+            return 0
 
 
     def SendVersionCmd(self):
-        self.tty_serial.write(b'<V>')
-        self.tty_serial.flush()
-        response = self.tty_serial.read(5)
-        
+        if self.SendCmd(b'<V>') == 3:
+            response = self.tty_serial.read(5)
+        else:
+            response = b''
+
         if len(response) < 5 or response[0] != ParseCode.OPENBRACKET or response[4] != ParseCode.CLOSEBRACKET:
             print(f"ERROR: Unable to read firmware version from LED OCD: {response}")
             parsed = False
@@ -233,11 +243,12 @@ class ULEDOCD:
         return response, parsed
 
 
-    def SendReadSettingsCmd(self):        
-        self.tty_serial.write(b'<Q>')
-        self.tty_serial.flush()
-        response = self.tty_serial.read(2000)
-        
+    def SendReadSettingsCmd(self):
+        if self.SendCmd(b'<Q>') == 3:
+            response = self.tty_serial.read(2000)
+        else:
+            response = b''
+
         total_bytes = len(response)
         
         valid = True
@@ -274,44 +285,35 @@ class ULEDOCD:
                         new_settings.append(parsed)
                     found_sync = -1
 
-            # if (self.manufacturer in [Manufacturers.WPC, Manufacturers.CAPCOMA, Manufacturers.CAPCOMB] \
-            #             and len(new_settings) == SETTINGS_OBJ_CNT_WPC) \
-            #         or (self.manufacturer == Manufacturers.STERN and len(new_settings) == SETTINGS_OBJ_CNT_STERN):
             valid = self.ValidateSettings(new_settings)
             if valid:
                 self.settings = new_settings
-            # else:
-            #     valid = False
                 
         return response, self.settings if valid else response, False
 
 
     def SendSaveSettingsCmd(self):
-        numbytes_sent = self.tty_serial.write(b'<S>')
-        self.tty_serial.flush()
+        numbytes_sent = self.SendCmd(b'<S>')
         if numbytes_sent != 3:
-            print(f"Error: Number of bytes sent ({numbytes_sent}) was not 3")
+            print(f"ERROR: Number of bytes sent for SaveSettings command ({numbytes_sent}) was not 3")
             return False
         else:
             return True
 
 
     def SendNormalOCDCmd(self):
-        numbytes_sent = self.tty_serial.write(b'<T\x00>')
-        self.tty_serial.flush()
+        numbytes_sent = self.SendCmd(b'<T\x00>')
         if numbytes_sent != 4:
-            print(f"Error: Number of bytes sent ({numbytes_sent}) was not 4")
+            print(f"ERROR: Number of bytes sent for NormalOCD command ({numbytes_sent}) was not 4")
             return False
         else:
             return True
 
 
     def SendManualCmd(self):
-        numbytes_sent = self.tty_serial.write(b'<T\x01>')
-        self.tty_serial.flush()
-
+        numbytes_sent = self.SendCmd(b'<T\x01>')
         if numbytes_sent != 4:
-            print(f"Error: Number of bytes sent ({numbytes_sent}) was not 4")
+            print(f"ERROR: Number of bytes sent for Manual command ({numbytes_sent}) was not 4")
             return False
 
         # Turn off all lamps so you can focus on the one you want
@@ -322,18 +324,16 @@ class ULEDOCD:
                 cmd.append(col-1)
                 cmd.append(row-1)
                 cmd += b'B\x00>'
-        
-                self.tty_serial.write(cmd)
-                self.tty_serial.flush()
+
+                self.SendCmd(cmd)
 
         return True
 
 
     def SendPassthroughCmd(self):
-        numbytes_sent = self.tty_serial.write(b'<T\x02>')
-        self.tty_serial.flush()
+        numbytes_sent = self.SendCmd(b'<T\x02>')
         if numbytes_sent != 4:
-            print(f"Error: Number of bytes sent ({numbytes_sent}) was not 4")
+            print(f"ERROR: Number of bytes sent for Passthrough command ({numbytes_sent}) was not 4")
             return False
         else:
             return True
@@ -474,18 +474,17 @@ class ULEDOCD:
                 cmd += bytes(pname.ljust(8, '\0'), 'utf-8')
                 cmd += b'>'
                 
-                numbytes_sent = self.tty_serial.write(cmd)
-                self.tty_serial.flush()
+                numbytes_sent = self.SendCmd(cmd)
                 if numbytes_sent == 13:
                     return True
                 else:
-                    print(f"Error: Number of bytes sent ({numbytes_sent}) was not 13")
+                    print(f"ERROR: Number of bytes sent for SetPN command ({numbytes_sent}) was not 13")
                     return False
             else:
-                print(f"Invalid SetPN command: profile name \"{pname}\" must be 1-8 characters long")
+                print(f"ERROR: Invalid SetPN command: profile name \"{pname}\" must be 1-8 characters long")
                 return False
         else:
-            print(f"Invalid SetPN command: profile number {pnum} must be (1-8)")
+            print(f"ERROR: Invalid SetPN command: profile number {pnum} must be (1-8)")
             return False
 
 
@@ -505,21 +504,20 @@ class ULEDOCD:
                     cmd.append(value)
                     cmd += b'>'
                     
-                    numbytes_sent = self.tty_serial.write(cmd)
-                    self.tty_serial.flush()
+                    numbytes_sent = self.SendCmd(cmd)
                     if numbytes_sent == 8:
                         return True
                     else:
-                        print(f"Error: Number of bytes sent ({numbytes_sent}) was not 8")
+                        print(f"ERROR: Number of bytes sent for SetPB command ({numbytes_sent}) was not 8")
                         return False
                 else:
-                    print(f"Invalid SetPB command: profile number ({pnum}) must be 1-8")
+                    print(f"ERROR: Invalid SetPB command: profile number ({pnum}) must be 1-8")
                     return False
             else:
-                print(f"Invalid SetPB command: brightness number ({brightnum}) must be 1-8")
+                print(f"ERROR: Invalid SetPB command: brightness number ({brightnum}) must be 1-8")
                 return False
         else:
-            print(f"Invalid SetPB command: brightness value ({value}) must be 0-100")
+            print(f"ERROR: Invalid SetPB command: brightness value ({value}) must be 0-100")
             return False
 
 
@@ -532,18 +530,17 @@ class ULEDOCD:
                 cmd.append(delay)
                 cmd += b'>'
                 
-                numbytes_sent = self.tty_serial.write(cmd)
-                self.tty_serial.flush()
+                numbytes_sent = self.SendCmd(cmd)
                 if numbytes_sent == 6:
                     return True
                 else:
-                    print(f"Error: Number of bytes sent ({numbytes_sent}) was not 6")
+                    print(f"ERROR: Number of bytes sent for SetPD command ({numbytes_sent}) was not 6")
                     return False
             else:
                 print(f"Invalid SetPD command: delay ({delay}) must be 0-9")
                 return False
         else:
-            print(f"Invalid SetPD command: profile number ({pnum}) must be 1-8")
+            print(f"ERROR: Invalid SetPD command: profile number ({pnum}) must be 1-8")
             return False
 
 
@@ -568,18 +565,17 @@ class ULEDOCD:
                         cmd.append(pnum-1)
                         cmd += b'>'
                 
-                        numbytes_sent = self.tty_serial.write(cmd)
-                        self.tty_serial.flush()
+                        numbytes_sent = self.SendCmd(cmd)
                         if numbytes_sent == 7:
                             return True
                         else:
-                            print(f"Error: Number of bytes sent ({numbytes_sent}) was not 7")
+                            print(f"ERROR: Number of bytes sent for SetLP command ({numbytes_sent}) was not 7")
                             return False
             else:
-                print(f"Invalid SETLP command: lamp num ({lampnum}) must be 1-88")
+                print(f"ERROR: Invalid SETLP command: lamp num ({lampnum}) must be 1-88")
                 return False
         else:
-            print(f"Invalid SETLP command: profile number ({pnum}) must be 1-8")
+            print(f"ERROR: Invalid SETLP command: profile number ({pnum}) must be 1-8")
             return False
 
 
@@ -604,25 +600,24 @@ class ULEDOCD:
                         cmd.append(bright)
                         cmd += b'>'
                 
-                        numbytes_sent = self.tty_serial.write(cmd)
-                        self.tty_serial.flush()
+                        numbytes_sent = self.SendCmd(cmd)
                         if numbytes_sent == 7:
                             return True
                         else:
-                            print(f"Error: Number of bytes sent ({numbytes_sent}) was not 7")
+                            print(f"ERROR: Number of bytes sent for SetLB command ({numbytes_sent}) was not 7")
                             return False
             else:
-                print(f"Invalid SetLB command: lamp num ({lampnum}) must be 1-88")
+                print(f"ERROR: Invalid SetLB command: lamp num ({lampnum}) must be 1-88")
                 return False
         else:
-            print(f"Invalid SetLB command: brightness number ({bright}) must be 0-8")
+            print(f"ERROR: Invalid SetLB command: brightness number ({bright}) must be 0-8")
             return False
 
 
     def SendCheckCmd(self):
         # Switch to manual mode
         if not self.SendManualCmd():
-            print ("Error: Couldn't switch to manual mode for Check command")
+            print ("ERROR: Couldn't switch to manual mode for Check command")
             return False
         
         # Draw the checkboard
@@ -636,7 +631,6 @@ class ULEDOCD:
                 cmd.append(((col + row) % 2) * 8)
                 cmd += b'>'
         
-                self.tty_serial.write(cmd)
-                self.tty_serial.flush()
+                self.SendCmd(cmd)
 
         return True

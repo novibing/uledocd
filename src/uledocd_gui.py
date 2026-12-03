@@ -341,11 +341,8 @@ class ULEDOCD_GUI:
 
         self.version = Label(self.app_frame_right_5, text="v" + importlib.metadata.version("uledocd"))
         self.version.pack(side=LEFT, padx=3, pady=3)
-        self.settings_button = Button(self.app_frame_right_5, icon="gear", command=self.show_options)
+        self.settings_button = Button(self.app_frame_right_5, icon="gear", text="Settings", command=self.show_options)
         self.settings_button.pack(side=RIGHT, padx=3, pady=3)
-        settings_label = Label(self.app_frame_right_5, text="Settings:")
-        settings_label.pack(side=RIGHT, padx=0, pady=3)
-
 
         self.app_frame_right_4.update()
         self.app_frame_right_4.configure()
@@ -443,13 +440,13 @@ class ULEDOCD_GUI:
 
     def on_closing(self):
         # If the progress window is up don't quit unless we are stuck. close_if_no_progress
-        # checks to see if progress is stuck. If it remains stuck for at least 6 seconds it
+        # checks to see if progress is stuck. If it remains stuck for at least 3 seconds it
         # will close the app. If progress is completed during those checks it will not quit
         # and the user can quit in a normal, clean fashion.
         if self.progress_window:
             self.stuck_count = 0
             self.last_progress = self.progress
-            self.app.after(2000, self.close_if_no_progress)
+            self.app.after(1000, self.close_if_no_progress)
             return
 
         if self.options_window:
@@ -465,7 +462,7 @@ class ULEDOCD_GUI:
 
 
     def close_if_no_progress(self):
-        # If we haven't made progress for 6+ seconds than close the progress window and quit the app
+        # If we haven't made progress for 3+ seconds than close the progress window and quit the app
         if self.progress_window:
             if self.progress == self.last_progress:
                 self.stuck_count += 1
@@ -473,12 +470,12 @@ class ULEDOCD_GUI:
                     self.close_progress()
                     self.on_closing()
                 else:
-                    self.app.after(2000, self.close_if_no_progress)
+                    self.app.after(1000, self.close_if_no_progress)
 
             else:
                 self.stuck_count = 0
                 self.last_progress = self.progress
-                self.app.after(2000, self.close_if_no_progress)
+                self.app.after(1000, self.close_if_no_progress)
 
 
     def after_startup(self, game):
@@ -1175,24 +1172,22 @@ If you wish to keep the brightness values B1 to B8, select a Profile to save the
     def manual_close(self):
         for bnum in range(1,9):
             if not self.led_ocd.SendSetPBCmd(pnum = 7, brightnum = bnum, value = self.saved_profile_7_brightnesses[bnum-1]):
-                self.result.set("ERROR: Could not restore profile 7 brightnesses! Try again and if it fails quit this tool and power cycle the pinball machine to restore the settings.")
+                self.result.set("ERROR: Could not restore profile 7 brightnesses! Disconnect, re-connect and try again. If it still doesn't work force quit uledocd and power cycle the pinball machine to restore the settings.")
                 return False
             
+        self.manual_window.withdraw()
+
         self.selected_manual_lamp.set(False)
         self.selected_brightnesss_num.set(False)
         self.selected_keep_profile_num.set(False)
         self.manual_lamp_menu_button.config(text="{:<42s}".format("Lamp"))
 
-        self.manual_mode = False
-        self.manual_window.withdraw()
-
         self.NormalButtonClicked()
-        return True
+        return False
     
 
     def manual_cancel_button_clicked(self):
-        self.NormalButtonClicked()
-        self.manual_window.withdraw()
+        self.manual_close()
 
 
     def on_manual_brightness(self, var_name, index, mode):
@@ -1644,8 +1639,6 @@ If you wish to keep the brightness values B1 to B8, select a Profile to save the
         self.NormalButtonClicked()
         self.led_ocd.Disconnect()
 
-        self.manual_mode = False
-
         for x in self.gui_when_connected:
             x.state(["disabled"])
 
@@ -1775,22 +1768,29 @@ If you wish to keep the brightness values B1 to B8, select a Profile to save the
             for x in read_settings:
                 if isinstance(x, LampProfile):
                     if not self.settings["lamp_vars"][x.lamp_num-1].get() == x.profile_num:
+                        self.result.set(f"ERROR: Lamp #{x.lamp_num} profile mismatch: sent #{self.settings['lamp_vars'][x.lamp_num-1].get()} but read #{x.profile_num}")
                         return False
                     cnt += 1
                     progress += increment
                 elif isinstance(x, ProfileName):
                     if not self.settings["profile_vars"][x.profile_num-1]["name"].get() == x.name:
+                        self.result.set(f"ERROR: Profile #{x.profile_num} name mismatch: sent \"{self.settings['profile_vars'][x.profile_num-1]['name'].get()}\" but read \"{x.name}\"")
                         return False
                     cnt += 1
                     progress += increment
                 elif isinstance(x, ProfileDelay):
                     if not self.settings["profile_vars"][x.profile_num-1]["delay"].get() == x.delay:
+                        self.result.set(f"ERROR: Profile #{x.profile_num} delay mismatch: sent {self.settings['profile_vars'][x.profile_num-1]['delay'].get()} but read {x.delay}")
                         return False
                     cnt += 1
                     progress += increment
                 elif isinstance(x, ProfileBrightnessPercent):
-                    if not self.settings["profile_vars"][x.profile_num-1]["brightnesses"][x.brightness_num-1].get() == x.percent:
-                        return False
+                    # Note that if a brightness is set to 62% it is a special case and the LED OCD board will set 63% for that brightness
+                    if self.settings["profile_vars"][x.profile_num-1]["brightnesses"][x.brightness_num-1].get() != x.percent \
+                        and not (self.settings["profile_vars"][x.profile_num-1]["brightnesses"][x.brightness_num-1].get() == 62 \
+                                and x.percent == 63):
+                            self.result.set(f"ERROR: Profile #{x.profile_num} brightness mismatch: sent {self.settings['profile_vars'][x.profile_num-1]['brightnesses'][x.brightness_num-1].get()}% but read {x.percent}%")
+                            return False
                     cnt += 1
                     progress += increment
             set_progress(progress)
@@ -1860,9 +1860,12 @@ If you wish to keep the brightness values B1 to B8, select a Profile to save the
 
     def ManualButtonClicked(self):
         if not self.manual_mode:
+            self.open_progress("Switching to Manual Mode...")
             self.saved_profile_7_brightnesses = [0, 0, 0, 0, 0, 0, 0, 0]
+            self.set_progress(20)
             read_settings = self.led_ocd.SendReadSettingsCmd()[1]
 
+            self.set_progress(50)
             cnt = 0
             if read_settings:
                 for x in read_settings:
@@ -1870,14 +1873,18 @@ If you wish to keep the brightness values B1 to B8, select a Profile to save the
                         if x.profile_num == 7:
                             self.saved_profile_7_brightnesses[x.brightness_num-1] = x.percent
                             cnt += 1
+                            self.set_progress(50 + (cnt*5))
             else:
                 self.result.set("ERROR: Could not read settings! Manual mode canceled.")
+                self.close_progress()
                 return False
             
             if cnt != 8:
                 self.result.set("ERROR: Could not read settings - wrong number of values! Manual mode cancelled.")
+                self.close_progress()
                 return False
 
+            self.set_progress(90)
             x = self.app.winfo_x() + self.app.winfo_width()//2 - self.manual_window_width//2
             y = self.app.winfo_y() + self.app.winfo_height()//2 - self.manual_window_height//2
             self.manual_window.geometry(f"+{x}+{y}")
@@ -1894,12 +1901,15 @@ If you wish to keep the brightness values B1 to B8, select a Profile to save the
                 for x in self.gui_in_normal:
                     x.state(["disabled"])
                 self.passthrough_button.state(["disabled"])
+                self.set_progress(100)
+                self.close_progress()
                 self.manual_window.deiconify()
                 self.result.set("Entered Manual Mode")
                 return True
             else:
                 self.manual_mode = False
                 self.result.set("ERROR: Could not enter Manual Mode!")
+                self.close_progress()
                 return False
 
         return True
@@ -1939,7 +1949,7 @@ If you wish to keep the brightness values B1 to B8, select a Profile to save the
             if spnum != 7:
                 for bnum in range(1,9):
                     if not self.led_ocd.SendSetPBCmd(pnum = 7, brightnum = bnum, value = self.saved_profile_7_brightnesses[bnum-1]):
-                        self.result.set("ERROR: Could not restore profile 7 brightnesses! Try again and if it fails quit this tool and power cycle the pinball machine to restore the settings.")
+                        self.result.set("ERROR: Could not restore profile 7 brightnesses! Disconnect, re-connect and try again. If it still doesn't work force quit uledocd and power cycle the pinball machine to restore the settings.")
                         return False
 
             for bnum in range(1,9):
@@ -1951,6 +1961,12 @@ If you wish to keep the brightness values B1 to B8, select a Profile to save the
 
             self.manual_window.withdraw()
             self.result.set(f"Brightness values saved to profile #{self.selected_keep_profile_num.get()}")
+
+            self.selected_manual_lamp.set(False)
+            self.selected_brightnesss_num.set(False)
+            self.selected_keep_profile_num.set(False)
+            self.manual_lamp_menu_button.config(text="{:<42s}".format("Lamp"))
+
             self.NormalButtonClicked()
             return True
 

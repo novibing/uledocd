@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 
+# If you need a venv or if you want to always keep uledocd up-to-date you
+# can install and run uledocd by running this shell script ebery time. It
+# will work on macOS or Linux. Set this script as executable if needed,
+# and then run it. It will install or update uledocd and its required
+# modules, and then launch the GUI. You do need to have Python 3.10 or
+# later for this script to work.
+
 if [[ "$OSTYPE" == "darwin"* ]]; then
 	_data_dir="${HOME}/Library/Application Support/uledocd"
 else
@@ -33,6 +40,6 @@ if [[ ! -f "${_venv_dir}/bin/activate" ]]; then
 fi
 
 source "${_venv_dir}/bin/activate"
-pip install --upgrade pip
-pip install --upgrade uledocd
+pip3 install --upgrade pip
+pip3 install --upgrade uledocd
 uledocd
